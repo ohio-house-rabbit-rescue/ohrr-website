@@ -45,7 +45,7 @@ import {
   type StaffLevel,
 } from '../../lib/staff'
 import { APP_URL } from '../../lib/constants'
-import { inviteMailto, inviteShortText, type InviteWords } from '../../lib/inviteText'
+import { firstStepsEmailBody, firstStepsMailto, inviteMailto, inviteShortText, type InviteWords } from '../../lib/inviteText'
 import { btn } from '../../components/ui'
 import { Icon } from '../../components/icons'
 import { StaffTitle, Explain } from '../../components/StaffTitle'
@@ -244,6 +244,9 @@ interface MadeInvite {
  * same as the app sends.
  */
 const joinUrl = (code: string) => `${APP_URL}/staff/join?code=${encodeURIComponent(code)}`
+
+/** The "first steps" email's one link: the app's guide. Signed out, it asks them to sign in, then opens the guide. */
+const guideUrl = `${APP_URL}/staff/guide`
 
 const INVITE_PILL =
   'inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-brand-blue/60 bg-white px-4 text-sm font-bold text-brand-blue hover:bg-brand-blue-50'
@@ -559,9 +562,9 @@ function InvitePanel({
             </button>
           </div>
           <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-            The invite is a short message with one link. They tap it, make a password with this email address, and they’re on the team
-            with the access you chose. The link opens the OHRR app; the same email and password then work on this website too.
-            Single-use, works for 14 days.
+            The email says what the app is and lists their first steps, with one link. They tap it, make a password with this email
+            address, and they’re on the team with the access you chose. The link opens the OHRR app; the same email and password then
+            work on this website too. Single-use, works for 14 days. Someone already on the team? Use “Email first steps” on their card.
           </p>
         </div>
       )}
@@ -906,6 +909,7 @@ function MemberCard({
   onSetLevel,
   onSetAccessUntil,
   onCertsChanged,
+  fromName,
 }: {
   member: Member
   isSelf: boolean
@@ -930,8 +934,11 @@ function MemberCard({
   onSetLevel: (member: Member, level: StaffLevel) => Promise<void>
   onSetAccessUntil: (member: Member, until: string | null) => Promise<void>
   onCertsChanged: () => Promise<void>
+  /** The sender's name, for the sign-off of the "first steps" email. */
+  fromName: string
 }) {
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [stepsCopied, setStepsCopied] = useState(false)
   const [statusBusy, setStatusBusy] = useState(false)
   const [levelBusy, setLevelBusy] = useState(false)
   // Owners hold every task — founders and developers (before update 30, board members were admins with every task too).
@@ -945,6 +952,10 @@ function MemberCard({
   // A founder's or developer's access never ends.
   const showUntil = tiers && manage && !isFullAccessLevel(member.level)
   const someNotMine = showToggles && PERMISSION_CATALOG.some((p) => !holds(p.key))
+  // Send the "first steps" email again to someone already on the team (2026-12-01). Not to yourself, and not to
+  // someone on hold or whose access has ended: they couldn't sign in. The words are lib/inviteText.ts, as in the app.
+  const sendSteps = manage && !isSelf && !isOnHold(member)
+  const steps = { link: guideUrl, name: member.display_name || member.account_name, from: fromName }
 
   const handleCap = async (key: Cap, grant: boolean) => {
     setBusyKey(key)
@@ -982,6 +993,28 @@ function MemberCard({
           {member.status === 'disabled' && <span className="rounded-full bg-brand-orange-50 px-2 py-0.5 text-xs font-bold text-brand-orange">On hold</span>}
         </div>
       </div>
+
+      {sendSteps && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {member.email && (
+            <a href={firstStepsMailto(member.email, steps)} className={INVITE_PILL}>
+              <Icon name="mail" size={16} /> Email first steps
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={() =>
+              void copyText(firstStepsEmailBody(steps), () => {
+                setStepsCopied(true)
+                setTimeout(() => setStepsCopied(false), 1500)
+              })
+            }
+            className={INVITE_PILL}
+          >
+            {stepsCopied ? 'Copied!' : 'Copy first steps'}
+          </button>
+        </div>
+      )}
 
       {/* Only when there's a choice to make (a Volunteer 2 managing a Volunteer 1 has none). */}
       {levels && manage && member.level && levelOptions.length > 1 && (
@@ -1324,6 +1357,7 @@ export default function Team() {
       onSetLevel={setLevel}
       onSetAccessUntil={setAccessUntil}
       onCertsChanged={loadCerts}
+      fromName={fromName}
     />
   )
 
