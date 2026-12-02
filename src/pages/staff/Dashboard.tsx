@@ -16,6 +16,7 @@ import { CertificatesNotice, PendingApplicationsNotice } from './Volunteers'
 import { EasterCampaignNotice, PostsToApproveNotice } from './Posts'
 import { CERTIFICATES_CAP } from '../../lib/volunteers/api'
 import GuideCard from '../../features/guide/GuideCard'
+import { BetaNotice } from '../../features/guide/guideUi'
 
 export default function StaffDashboard() {
   // Hooks before any early return (a hook below one blanked the app's dashboard once).
@@ -36,6 +37,9 @@ export default function StaffDashboard() {
           {user?.email}
         </Link>
       </p>
+
+      {/* Until the board approves going live (2026-12-02): the same words as the team emails. */}
+      <BetaNotice className="mt-4" />
 
       {can('events.bunfest.manage') && membership?.orgId && (
         <ExpiringSponsorsNotice orgId={membership.orgId} className="mt-4" />

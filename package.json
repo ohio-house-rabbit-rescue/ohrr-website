@@ -2,7 +2,7 @@
   "name": "ohrr-website",
   "private": true,
   "version": "0.3.0",
-  "revision": 34,
+  "revision": 35,
   "type": "module",
   "scripts": {
     "dev": "vite",
